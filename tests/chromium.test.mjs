@@ -67,14 +67,45 @@ test('switch active Chromium tabs and collect the native hidden and visible stat
     await reader.ready();
     await reader.wait('document.visibilityState === "visible"');
     await reader.click('#begin-run');
+    await reader.click('[data-jump="sounding"]');
+    await reader.wait('document.querySelector("#frame-status").textContent.includes("100%")', 'settled selected sentence');
     await other.activate();
     await reader.wait('document.visibilityState === "hidden"');
+    const beforeReturn = await reader.js('performance.now()');
+    // Register a same-task click on the return's visibilitychange, the tightest possible sample.
+    await reader.js('window.__returnClick = new Promise(ok => document.addEventListener("visibilitychange", () => {'
+      + ' if (document.visibilityState !== "visible") return;'
+      + ' document.querySelector("#capture-frame").click(); ok(document.querySelector("#desk-message").textContent);'
+      + '}, { once: true })); true');
     await reader.activate();
     await reader.wait('document.visibilityState === "visible"');
     await reader.wait('document.querySelector("#visibility-count").textContent.includes("离开 1 次 · 回到 1 次")');
-    const events = await reader.js('Array.from(document.querySelectorAll("#timeline-list details pre"), el=>JSON.parse(el.textContent))');
-    assert.ok(events.some(row => row.kind === 'visibilitychange' && row.state === 'hidden' && row.trusted));
-    assert.ok(events.some(row => row.kind === 'visibilitychange' && row.state === 'visible' && row.trusted));
+    for (const row of await reader.js('Array.from(document.querySelectorAll("#timeline-list details pre"), el=>JSON.parse(el.textContent))')) {
+      if (row.kind === 'visibilitychange' && row.state === 'hidden') assert.equal(row.trusted, true);
+      if (row.kind === 'visibilitychange' && row.state === 'visible') assert.equal(row.trusted, true);
+    }
+
+    // Capturing in the same beat as the return must not save the pre-hide frame.
+    const immediate = await reader.js('window.__returnClick');
+    assert.doesNotMatch(immediate, /已保存取样/);
+    assert.match(immediate, /等待|画面变化|后台/);
+    assert.equal(await reader.js('JSON.parse(localStorage.getItem("tlp:records"))?.length ?? 0'), 0);
+
+    await reader.wait('document.querySelector("#frame-status").textContent.includes("画面稳定")', 'fresh frame after return');
+    const status = await reader.text('#frame-status');
+    assert.match(status, /回页 \d+ ms 后稳定/);
+    await reader.click('#capture-frame');
+    assert.match(await reader.text('#desk-message'), /已保存取样/);
+
+    await reader.click('#finish-run');
+    const record = await reader.js('JSON.parse(localStorage.getItem("tlp:records")).at(-1)');
+    assert.ok(Number.isFinite(record.proof.settleWait) && record.proof.settleWait >= 0);
+    assert.equal(record.proof.settle.resumed, true);
+    assert.ok(record.proof.settle.visibleAt >= beforeReturn - 50);
+    assert.ok(record.proof.at >= record.proof.settle.visibleAt);
+    assert.ok(record.proof.settle.settledAt >= record.proof.settle.visibleAt);
+    assert.ok(record.proof.settle.settledAt <= record.proof.at + 1);
+    assert.ok(record.events.some(row => row.kind === 'steady-frame' && Number.isFinite(row.detail.wait)));
     await session.close();
   } finally {
     await browser?.close();

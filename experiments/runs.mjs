@@ -109,8 +109,9 @@ export function describeEvent(row) {
     case 'layout-shift':
       return details.value.toFixed(4) + (details.input ? ' · 紧随输入' : '');
     case 'steady-frame':
+      return details.sentence + ' · ' + Math.round(details.area * 100) + '%' + (Number.isFinite(details.wait) ? ' · 回页 ' + details.wait + ' ms' : '');
     case 'capture-frame':
-      return details.sentence + ' · ' + Math.round(details.area * 100) + '%';
+      return details.sentence + ' · ' + Math.round(details.area * 100) + '%' + (Number.isFinite(details.settleWait) ? ' · 回页 ' + details.settleWait + ' ms' : '');
     case 'select-text':
     case 'save-note':
       return details.sentence;

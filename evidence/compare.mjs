@@ -23,6 +23,10 @@ function timeDifference(left, right) {
   return Math.round(b - a);
 }
 
+function waitLabel(value) {
+  return Number.isFinite(value) ? value + ' ms' : '未记录';
+}
+
 export function compareRecords(left, right) {
   if (!left || !right) return null;
   const different = [];
@@ -37,6 +41,7 @@ export function compareRecords(left, right) {
     drift: pixelDelta(left, right),
     delta: timeDifference(left, right),
     samples: [left.proof?.sentence ?? null, right.proof?.sentence ?? null],
+    settleWait: [left.proof?.settleWait ?? null, right.proof?.settleWait ?? null],
     bytes: right.costs.bytes - left.costs.bytes,
     firstReturn: [left.journey?.destination ?? null, right.journey?.destination ?? null],
   };
@@ -49,6 +54,7 @@ export function comparisonRows(left, right, comparison) {
     ['阅校跨度', elapsedFor(left).toFixed(0) + ' ms', elapsedFor(right).toFixed(0) + ' ms'],
     ['图版与模块', left.costs.bytes + ' B', right.costs.bytes + ' B'],
     ['取样句', comparison.samples[0] ?? '—', comparison.samples[1] ?? '—'],
+    ['回页等待', waitLabel(comparison.settleWait[0]), waitLabel(comparison.settleWait[1])],
     ['最近参考资料', comparison.firstReturn[0] ?? '—', comparison.firstReturn[1] ?? '—'],
   ];
 }

@@ -16,6 +16,13 @@ function packCapture(frame, options, selection, notes, bookmark, plate) {
     area: frame.area,
     geometry: frame.geometry,
     viewport: frame.viewport,
+    settle: {
+      visibleAt: Number.isFinite(frame.visibleAt) ? Math.round(frame.visibleAt) : null,
+      settledAt: Number.isFinite(frame.settledAt) ? Math.round(frame.settledAt) : null,
+      wait: Number.isFinite(frame.wait) ? frame.wait : null,
+      resumed: Boolean(frame.resumed),
+    },
+    settleWait: Number.isFinite(frame.wait) ? frame.wait : null,
     plate,
     notes,
     bookmark,

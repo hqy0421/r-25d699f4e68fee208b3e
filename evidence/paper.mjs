@@ -28,10 +28,15 @@ function proofContents(proof) {
   const target = edition.sections.find(section => section.key === proof.section);
   const notes = Array.isArray(proof.notes) ? proof.notes : [];
   const mark = proof.bookmark;
+  const settle = proof.settle;
   return [
     '<section><h2>取样正文</h2><p>' + escape(target?.title) + ' · ' + escape(edition.label) + '</p>',
     '<blockquote>' + escape(proof.text) + '</blockquote>',
-    '<p>样张宽度 ' + escape(proof.viewport[0]) + ' CSS px · ' + escape(proof.measure) + '</p></section>',
+    '<p>样张宽度 ' + escape(proof.viewport[0]) + ' CSS px · ' + escape(proof.measure) + '</p>',
+    settle
+      ? '<p>回页等待 ' + (Number.isFinite(settle.wait) ? escape(settle.wait) + ' ms' : '未记录') + '</p>'
+      : '',
+    '</section>',
     '<section><h2>位置与批注</h2>',
     mark ? '<p>位置记号的引用句：' + escape(mark.quote) + '</p>' : '<p>未附位置记号。</p>',
     formatList(notes, note => escape(note.text) + ' <small>（' + escape(note.quoted) + '）</small>'),

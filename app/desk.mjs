@@ -5,12 +5,12 @@ import { renderSheet, showContents, showSelection, describeSelection, installMar
 import { Notes, noteKinds, noteSummary } from '../edition/notes.mjs';
 import { PageLife } from '../browser/lifecycle.mjs';
 import { BrowserTimings } from '../browser/timings.mjs';
-import { FrameSampler, frameLabel } from '../browser/frames.mjs';
+import { FrameSampler } from '../browser/frames.mjs';
 import { jumpToSection, observeBox, sectionCoverage } from '../browser/viewport.mjs';
 import { Runs } from '../experiments/runs.mjs';
 import { labelTime, runClock, sceneCondition } from '../experiments/exposure.mjs';
 import { collectCosts, classifyBuild, PlateJobs } from '../experiments/resources.mjs';
-import { checkRead, checkCapture, rerunAdvice } from '../experiments/budgets.mjs';
+import { checkRead, rerunAdvice } from '../experiments/budgets.mjs';
 import { Bookmarks } from '../recovery/bookmarks.mjs';
 import { ReaderStore } from '../recovery/storage.mjs';
 import { Journeys } from '../recovery/journeys.mjs';
@@ -278,7 +278,7 @@ export class Desk {
     this.$('clock').textContent = labelTime(read.elapsed);
     this.$('visibility-count').textContent = '离开 ' + read.backgroundTicks + ' 次 · 回到 ' + read.foregroundTicks + ' 次';
     this.$('reading-gate').textContent = active ? checkRead(active, now).label : '开始后检查阅校时长';
-    this.$('frame-status').textContent = frameLabel(this.#frames.current);
+    this.$('frame-status').textContent = this.#frames.describe();
     const dimensions = this.#view.getBoundingClientRect();
     this.$('paper-status').textContent = Math.round(dimensions.width) + ' × ' + Math.round(dimensions.height);
   }
@@ -298,9 +298,9 @@ export class Desk {
   }
 
   #capture() {
-    const frame = this.#frames.current;
-    const verdict = checkCapture(frame);
+    const verdict = this.#frames.verify(this.#frameInput());
     if (!verdict.pass) return this.#say(verdict.label);
+    const frame = verdict.frame;
     if (!this.#runs.active) return this.#say('请先开始一轮实验。');
     const capture = buildCapture({
       frame,
@@ -312,7 +312,7 @@ export class Desk {
     });
     if (!capture || !this.#runs.capture(capture)) return this.#say('这一帧无法登记。');
     this.#page.action('capture-frame', capture);
-    this.#say('已保存取样 · ' + capture.sentence);
+    this.#say('已保存取样 · ' + capture.sentence + (capture.settleWait === null ? '' : ' · 回页等待 ' + capture.settleWait + ' ms'));
   }
 
   #finish() {

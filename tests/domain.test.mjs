@@ -5,10 +5,11 @@ import { Notes } from '../edition/notes.mjs';
 import { collectCosts, classifyBuild } from '../experiments/resources.mjs';
 import { checkDelivery, checkCapture, checkRead } from '../experiments/budgets.mjs';
 import { compareRecords } from '../evidence/compare.mjs';
-import { assessRecord, createRecord, parseRecord } from '../evidence/bundle.mjs';
+import { assessRecord, buildCapture, createRecord, parseRecord } from '../evidence/bundle.mjs';
 import { proofHtml } from '../evidence/paper.mjs';
 import { ReaderStore } from '../recovery/storage.mjs';
 import { makePlate, plateType } from '../server/specimens.mjs';
+import { frameReadiness, frameMatches, settleWait } from '../browser/frames.mjs';
 
 test('catalog changes the sentence instance without changing its reading identifier', () => {
   assert.deepEqual(settings({ edition: 'absent', measure: 'narrow' }), {
@@ -103,5 +104,82 @@ test('plate endpoints select only the three local test specimens', () => {
   assert.equal(plateType('/plates/future.svg'), null);
   assert.match(makePlate('dusk'), /viewBox="0 0 920 420"/);
   assert.notEqual(makePlate('dusk'), makePlate('tide'));
+});
+
+function frameAt(overrides = {}) {
+  return {
+    key: 'morning|wide|mark||0|10|12|300|55',
+    epoch: 3,
+    resumed: true,
+    at: 9100,
+    frames: 4,
+    area: 1,
+    edition: 'morning',
+    measure: 'wide',
+    sentence: 'mark',
+    plate: '',
+    viewport: [650, 500],
+    geometry: [10, 12, 300, 55],
+    visibleAt: 8400,
+    settledAt: 9050,
+    wait: 650,
+    ...overrides,
+  };
+}
+
+const frameInput = {
+  edition: 'morning',
+  measure: 'wide',
+  sentence: 'mark',
+  plate: '',
+  box: {
+    viewport: { left: 0, top: 0, width: 650, height: 500 },
+    target: { left: 10, top: 12, width: 300, height: 55 },
+    area: 1,
+  },
+};
+
+test('capture waits for a frame sampled after the reader became visible again', () => {
+  assert.equal(frameReadiness({
+    frame: frameAt(), epoch: 3, resumed: true, visible: true, input: frameInput,
+  }).pass, true);
+  const preReturn = frameAt({ key: 'morning|wide|drift||0|10|90|300|55', epoch: 2, at: 7000, sentence: 'drift' });  const stale = frameReadiness({ frame: preReturn, epoch: 3, resumed: true, visible: true, input: frameInput });
+  assert.equal(stale.pass, false);
+  assert.match(stale.label, /刚回到读页/);
+});
+
+test('capture rejects frames that no longer match the visible sentence, width or plate', () => {
+  const drifting = frameReadiness({
+    frame: frameAt(), epoch: 3, resumed: true, visible: true,
+    input: { ...frameInput, box: { ...frameInput.box, target: { left: 10, top: 31, width: 300, height: 55 } } },
+  });
+  assert.equal(drifting.pass, false);
+  assert.match(drifting.label, /画面已变化/);
+  for (const change of [{ sentence: 'ledger' }, { measure: 'narrow' }, { plate: 'fog' }]) {
+    const input = { ...frameInput, ...change };
+    assert.equal(frameMatches({ key: frameAt().key }, input), false);
+    assert.equal(frameReadiness({ frame: frameAt(), epoch: 3, resumed: true, visible: true, input }).pass, false);
+  }
+  assert.equal(frameReadiness({
+    frame: frameAt(), epoch: 3, resumed: true, visible: false, input: frameInput,
+  }).pass, false);
+});
+
+test('the recorded wait runs from the return to the first stable full frame', () => {
+  assert.equal(settleWait(8400, 9050), 650);
+  assert.equal(settleWait(8400, null), null);
+  const capture = buildCapture({
+    frame: frameAt(),
+    options: { edition: 'morning', measure: 'wide' },
+    selection: 'mark',
+    notes: [],
+    bookmark: null,
+    plate: null,
+  });
+  assert.equal(capture.settle.wait, 650);
+  assert.equal(capture.settleWait, 650);
+  assert.equal(capture.settle.visibleAt, 8400);
+  assert.equal(capture.settle.resumed, true);
+  assert.equal(capture.at, 9100);
 });
 
